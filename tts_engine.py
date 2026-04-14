@@ -1,3 +1,4 @@
+import torch
 import numpy as np
 import soundfile as sf
 from kokoro import KPipeline
@@ -6,20 +7,31 @@ from kokoro import KPipeline
 SAMPLE_RATE = 24000  # Kokoro native sample rate
 
 
+def _resolve_voice(pipeline: KPipeline, voice: str | dict[str, float]) -> str | torch.FloatTensor:
+    """Return a single voice name (str) or a weighted blended voice tensor."""
+    if isinstance(voice, str):
+        return voice
+    # Weighted blend: load each voice tensor and compute weighted sum
+    tensors = [(pipeline.load_voice(name), weight) for name, weight in voice.items()]
+    blended = sum(t * w for t, w in tensors)
+    return blended
+
+
 def synthesize(
     chunks: list[str],
     output_path: str,
-    voice: str = "af_heart",
+    voice: str | dict[str, float] = "af_heart",
     speed: float = 1.0,
     lang: str = "a",
 ) -> None:
     pipeline = KPipeline(lang_code=lang)
+    resolved_voice = _resolve_voice(pipeline, voice)
     audio_parts: list[np.ndarray] = []
 
     total = len(chunks)
     for i, chunk in enumerate(chunks, 1):
         print(f"  [{i}/{total}] Synthesizing chunk...", end="\r")
-        for _, _, audio in pipeline(chunk, voice=voice, speed=speed):
+        for _, _, audio in pipeline(chunk, voice=resolved_voice, speed=speed):
             if audio is not None and len(audio) > 0:
                 audio_parts.append(audio)
 

@@ -6,6 +6,37 @@ from pdf_reader import extract_text, chunk_text
 from tts_engine import synthesize
 
 
+def parse_voice(voice_str: str) -> str | dict[str, float]:
+    """Parse voice argument.
+
+    Single voice:  "af_heart"
+    Mixed voices:  "af_heart:60,af_bella:40"  or  "af_heart:0.6,af_bella:0.4"
+    Weights are normalised to sum to 1.0 automatically.
+    """
+    if "," not in voice_str and ":" not in voice_str:
+        return voice_str  # plain single voice
+
+    parts = [p.strip() for p in voice_str.split(",") if p.strip()]
+    mix: dict[str, float] = {}
+    for part in parts:
+        if ":" not in part:
+            raise argparse.ArgumentTypeError(
+                f"Invalid voice mix entry '{part}'. Expected format: name:weight"
+            )
+        name, _, weight_str = part.partition(":")
+        try:
+            mix[name.strip()] = float(weight_str)
+        except ValueError:
+            raise argparse.ArgumentTypeError(
+                f"Invalid weight '{weight_str}' for voice '{name}'"
+            )
+
+    total = sum(mix.values())
+    if total <= 0:
+        raise argparse.ArgumentTypeError("Voice weights must sum to a positive number.")
+    return {k: v / total for k, v in mix.items()}
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="pdfaudioreader",
@@ -20,7 +51,10 @@ def main():
     parser.add_argument(
         "--voice",
         default="af_heart",
-        help="Kokoro voice name (default: af_heart)",
+        help=(
+            "Voice name or a comma-separated mix with weights. "
+            "Examples: 'af_heart'  or  'af_heart:70,af_bella:30' (default: af_heart)"
+        ),
     )
     parser.add_argument(
         "--speed",
@@ -59,11 +93,16 @@ def main():
     chunks = chunk_text(text, max_chars=args.chunk_size)
     print(f"Text split into {len(chunks)} chunks.")
 
-    print(f"Synthesizing audio (voice={args.voice}, speed={args.speed})...")
+    voice = parse_voice(args.voice)
+    voice_label = (
+        args.voice if isinstance(voice, str)
+        else ", ".join(f"{k}:{v*100:.0f}%" for k, v in voice.items())
+    )
+    print(f"Synthesizing audio (voice={voice_label}, speed={args.speed})...")
     synthesize(
         chunks,
         output_path=output_path,
-        voice=args.voice,
+        voice=voice,
         speed=args.speed,
         lang=args.lang,
     )
