@@ -46,7 +46,7 @@ def main():
     parser.add_argument(
         "--output",
         default=None,
-        help="Output WAV file path (default: <pdf_name>.wav)",
+        help="Output MP3 file path (default: <pdf_name>.mp3)",
     )
     parser.add_argument(
         "--voice",
@@ -79,6 +79,12 @@ def main():
         default=None,
         help="Torch device to use, e.g. 'cuda', 'cuda:1', 'cpu' (default: cuda if available, else cpu)",
     )
+    parser.add_argument(
+        "--bitrate",
+        type=int,
+        default=128,
+        help="MP3 bitrate in kbps (default: 128)",
+    )
 
     args = parser.parse_args()
 
@@ -87,7 +93,7 @@ def main():
         print(f"Error: File not found: {pdf_path}", file=sys.stderr)
         sys.exit(1)
 
-    output_path = args.output or os.path.splitext(pdf_path)[0] + ".wav"
+    output_path = args.output or os.path.splitext(pdf_path)[0] + ".mp3"
 
     print(f"Extracting text from: {pdf_path}")
     text = extract_text(pdf_path)
@@ -111,6 +117,7 @@ def main():
         speed=args.speed,
         lang=args.lang,
         device=args.device,
+        bitrate=args.bitrate,
     )
 
 

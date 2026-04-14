@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-import soundfile as sf
+import lameenc
 from kokoro import KPipeline
 
 
@@ -24,6 +24,7 @@ def synthesize(
     speed: float = 1.0,
     lang: str = "a",
     device: str | None = None,
+    bitrate: int = 128,
 ) -> None:
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -44,5 +45,13 @@ def synthesize(
         raise RuntimeError("TTS produced no audio output.")
 
     combined = np.concatenate(audio_parts)
-    sf.write(output_path, combined, SAMPLE_RATE)
+    encoder = lameenc.Encoder()
+    encoder.set_bit_rate(bitrate)
+    encoder.set_in_sample_rate(SAMPLE_RATE)
+    encoder.set_channels(1)
+    encoder.set_quality(2)  # 2=highest quality LAME preset
+    pcm = (combined * 32767).astype(np.int16).tobytes()
+    mp3_data = encoder.encode(pcm) + encoder.flush()
+    with open(output_path, "wb") as f:
+        f.write(mp3_data)
     print(f"Saved: {output_path}")

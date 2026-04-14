@@ -1,6 +1,6 @@
 # PDF Audio Reader
 
-Converts a PDF to a high-quality audio file using local TTS (Kokoro).
+Converts a PDF to a high-quality MP3 audio file using local TTS (Kokoro).
 
 ## Install
 
@@ -14,8 +14,12 @@ uv sync
 
 ```bash
 uv run main.py --path book.pdf
-uv run main.py --path book.pdf --output audiobook.wav --voice af_heart --speed 1.2
+uv run main.py --path book.pdf --output audiobook.mp3 --voice af_heart --speed 1.2
 uv run main.py --path paper.pdf --voice bf_emma --lang b --chunk-size 300
+
+# MP3 bitrate (default 128 kbps)
+uv run main.py --path book.pdf --bitrate 96   # smaller file
+uv run main.py --path book.pdf --bitrate 192  # higher quality
 
 # Force a specific GPU (default is cuda if available, else cpu)
 uv run main.py --path book.pdf --device cuda
@@ -47,11 +51,12 @@ uv run main.py --path book.pdf --voice "af_heart:2,am_adam:1"
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--path` | *(required)* | Path to the input PDF |
-| `--output` | `<pdf_name>.wav` | Output WAV file path |
+| `--output` | `<pdf_name>.mp3` | Output MP3 file path |
 | `--voice` | `af_heart` | Voice name or a weighted mix (see below) |
 | `--speed` | `1.0` | Speech speed multiplier |
 | `--lang` | `a` | `a` = American English, `b` = British English |
 | `--chunk-size` | `500` | Max characters per TTS chunk |
+| `--bitrate` | `128` | MP3 bitrate in kbps (e.g. `96`, `128`, `192`, `320`) |
 | `--device` | auto | Torch device: `cuda`, `cuda:1`, `cpu` (defaults to `cuda` if available) |
 
 ### `--voice` syntax
