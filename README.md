@@ -16,6 +16,11 @@ uv sync
 uv run main.py --path book.pdf
 uv run main.py --path book.pdf --output audiobook.wav --voice af_heart --speed 1.2
 uv run main.py --path paper.pdf --voice bf_emma --lang b --chunk-size 300
+
+# Force a specific GPU (default is cuda if available, else cpu)
+uv run main.py --path book.pdf --device cuda
+uv run main.py --path book.pdf --device cuda:1  # second GPU
+uv run main.py --path book.pdf --device cpu     # force CPU
 ```
 
 ### Voice mixing
@@ -47,6 +52,7 @@ uv run main.py --path book.pdf --voice "af_heart:2,am_adam:1"
 | `--speed` | `1.0` | Speech speed multiplier |
 | `--lang` | `a` | `a` = American English, `b` = British English |
 | `--chunk-size` | `500` | Max characters per TTS chunk |
+| `--device` | auto | Torch device: `cuda`, `cuda:1`, `cpu` (defaults to `cuda` if available) |
 
 ### `--voice` syntax
 

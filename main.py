@@ -74,6 +74,11 @@ def main():
         dest="chunk_size",
         help="Max characters per TTS chunk (default: 500)",
     )
+    parser.add_argument(
+        "--device",
+        default=None,
+        help="Torch device to use, e.g. 'cuda', 'cuda:1', 'cpu' (default: cuda if available, else cpu)",
+    )
 
     args = parser.parse_args()
 
@@ -105,6 +110,7 @@ def main():
         voice=voice,
         speed=args.speed,
         lang=args.lang,
+        device=args.device,
     )
 
 

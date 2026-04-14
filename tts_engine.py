@@ -23,8 +23,12 @@ def synthesize(
     voice: str | dict[str, float] = "af_heart",
     speed: float = 1.0,
     lang: str = "a",
+    device: str | None = None,
 ) -> None:
-    pipeline = KPipeline(lang_code=lang)
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Using device: {device}")
+    pipeline = KPipeline(lang_code=lang, device=device)
     resolved_voice = _resolve_voice(pipeline, voice)
     audio_parts: list[np.ndarray] = []
 
