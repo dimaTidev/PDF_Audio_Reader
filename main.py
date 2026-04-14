@@ -2,7 +2,7 @@ import argparse
 import os
 import sys
 
-from pdf_reader import extract_text, chunk_text
+from pdf_reader import extract_text, extract_sections, chunk_text, sanitize_name
 from tts_engine import synthesize
 
 
@@ -85,6 +85,23 @@ def main():
         default=128,
         help="MP3 bitrate in kbps (default: 128)",
     )
+    parser.add_argument(
+        "--sections",
+        action="store_true",
+        help=(
+            "Split output by section/chapter. Each section is saved as "
+            "<n>.<title>.mp3 inside a subdirectory named after the PDF."
+        ),
+    )
+    parser.add_argument(
+        "--ollama-url",
+        default="http://localhost:11434",
+        dest="ollama_url",
+        help=(
+            "Base URL of a local Ollama instance used to improve section titles "
+            "when the PDF provides no usable name (default: http://localhost:11434)"
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -93,7 +110,20 @@ def main():
         print(f"Error: File not found: {pdf_path}", file=sys.stderr)
         sys.exit(1)
 
-    output_path = args.output or os.path.splitext(pdf_path)[0] + ".mp3"
+    voice = parse_voice(args.voice)
+    voice_label = (
+        args.voice if isinstance(voice, str)
+        else ", ".join(f"{k}:{v*100:.0f}%" for k, v in voice.items())
+    )
+
+    if args.sections:
+        _run_sections(args, pdf_path, voice, voice_label)
+    else:
+        _run_single(args, pdf_path, voice, voice_label)
+
+
+def _run_single(args, pdf_path: str, voice, voice_label: str) -> None:
+    output_path = os.path.abspath(args.output) if args.output else os.path.splitext(pdf_path)[0] + ".mp3"
 
     print(f"Extracting text from: {pdf_path}")
     text = extract_text(pdf_path)
@@ -103,12 +133,6 @@ def main():
 
     chunks = chunk_text(text, max_chars=args.chunk_size)
     print(f"Text split into {len(chunks)} chunks.")
-
-    voice = parse_voice(args.voice)
-    voice_label = (
-        args.voice if isinstance(voice, str)
-        else ", ".join(f"{k}:{v*100:.0f}%" for k, v in voice.items())
-    )
     print(f"Synthesizing audio (voice={voice_label}, speed={args.speed})...")
     synthesize(
         chunks,
@@ -119,6 +143,52 @@ def main():
         device=args.device,
         bitrate=args.bitrate,
     )
+
+
+def _run_sections(args, pdf_path: str, voice, voice_label: str) -> None:
+    from ollama_client import suggest_name
+
+    # Output directory: --output if given, otherwise <pdf_name>/ next to the PDF
+    if args.output:
+        out_dir = os.path.abspath(args.output)
+    else:
+        out_dir = os.path.splitext(pdf_path)[0]
+    os.makedirs(out_dir, exist_ok=True)
+
+    print(f"Extracting sections from: {pdf_path}")
+    sections = extract_sections(pdf_path)
+    if not sections:
+        print("Error: No sections found in PDF.", file=sys.stderr)
+        sys.exit(1)
+    print(f"Found {len(sections)} section(s). Output → {out_dir}")
+    print(f"Voice: {voice_label}, speed: {args.speed}")
+
+    for sec in sections:
+        title = sec["title"]
+        if _is_poor_title(title):
+            improved = suggest_name(sec["text"], args.ollama_url)
+            if improved:
+                print(f"  Ollama renamed '{title}' → '{improved}'")
+                title = improved
+        safe = sanitize_name(title)
+        mp3_path = os.path.join(out_dir, f"{sec['index']:02d}.{safe}.mp3")
+        chunks = chunk_text(sec["text"], max_chars=args.chunk_size)
+        print(f"[{sec['index']}/{len(sections)}] {title} ({len(chunks)} chunks) → {os.path.basename(mp3_path)}")
+        synthesize(
+            chunks,
+            output_path=mp3_path,
+            voice=voice,
+            speed=args.speed,
+            lang=args.lang,
+            device=args.device,
+            bitrate=args.bitrate,
+        )
+
+
+def _is_poor_title(title: str) -> bool:
+    """Return True when a title is too vague to be useful as a filename."""
+    t = title.strip()
+    return not t or len(t) < 3 or t.isdigit()
 
 
 if __name__ == "__main__":
